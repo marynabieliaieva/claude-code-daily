@@ -1,0 +1,10 @@
+{
+  "name": "Claude Code за 5 минут в день",
+  "short_name": "Claude Code",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#58cc02",
+  "lang": "ru",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
