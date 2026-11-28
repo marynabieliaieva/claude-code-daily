@@ -102,7 +102,6 @@
         <div class="progress"><i style="width:${pct}%"></i></div>
         <p style="margin:8px 0 0;font-size:14px">Пройдено ${doneCount} из ${L.length} глав</p>
       </section>
-      ${ni !== -1 && canOpen(ni) ? `<button class="btn" id="startToday">Начать главу ${ni + 1}</button>` : ''}
       <div class="path">
         ${L.map((l, i) => {
           const st = S.done[l.id] ? 'done' : (i === ni && canOpen(i) ? 'current' : (canOpen(i) ? '' : 'locked'));
@@ -124,8 +123,8 @@
         <h3>📱 Как приложение на телефоне</h3>
         <p style="margin:0">Откройте меню браузера и выберите «Добавить на главный экран» — появится значок, как у обычного приложения.</p>
       </div>`;
-    const st = document.getElementById('startToday');
-    if (st) st.onclick = () => go(() => lesson(ni));
+    const cur = $app.querySelector('.bubble.current');
+    if (cur && ni > 2) cur.scrollIntoView({ block: 'center' });
     $app.querySelectorAll('.bubble').forEach(b => b.onclick = () => {
       const i = +b.dataset.i;
       if (canOpen(i)) go(() => lesson(i));
