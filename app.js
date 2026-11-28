@@ -4,7 +4,7 @@
   const KEY = 'ccdaily-v1';
   const ordered = () => {
     const adv = ALL.filter(l => l.level === 'adv'), basic = ALL.filter(l => l.level !== 'adv');
-    return S.advFirst ? adv.concat(basic) : basic.concat(adv);
+    return basic.concat(adv);
   };
   const $app = document.getElementById('app');
 
@@ -14,7 +14,7 @@
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   };
   const dayDiff = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000);
-  const DEF = { done: {}, xp: 0, streak: 0, lastDay: null, speed: 1.5, free: false, advFirst: true };
+  const DEF = { done: {}, xp: 0, streak: 0, lastDay: null, speed: 1.5 };
   let S = load();
   let L = ordered();
   function load() {
@@ -123,9 +123,7 @@
       <div class="tip">
         <h3>📱 Как приложение на телефоне</h3>
         <p style="margin:0">Откройте меню браузера и выберите «Добавить на главный экран» — появится значок, как у обычного приложения.</p>
-        <label class="toggle"><input type="checkbox" id="advFirst" ${S.advFirst ? 'checked' : ''}> Сначала продвинутые главы, основы — потом</label>
       </div>`;
-    document.getElementById('advFirst').onchange = e => { S.advFirst = e.target.checked; save(); L = ordered(); home(); };
     const st = document.getElementById('startToday');
     if (st) st.onclick = () => go(() => lesson(ni));
     $app.querySelectorAll('.bubble').forEach(b => b.onclick = () => {
