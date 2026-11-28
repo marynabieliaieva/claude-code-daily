@@ -32,7 +32,9 @@
   }
   const nextIndex = () => L.findIndex(l => !S.done[l.id]);
   const doneToday = () => S.lastDay === today();
-  const canOpen = i => S.done[L[i].id] || (i === nextIndex() && (!doneToday() || S.free));
+  const canOpen = i => !!S.done[L[i].id] || i === nextIndex();
+  const todayCount = () => (S.today && S.today.day === today()) ? S.today.n : 0;
+  const bonusFor = n => n * 15; // бонус за (n+1)-ю главу за день
 
   // ---------- helpers ----------
   const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -90,8 +92,8 @@
     const pct = Math.round(doneCount / L.length * 100);
     let heroText;
     if (ni === -1) heroText = 'Вы прошли весь курс! 🎉 Можно повторять любые главы.';
-    else if (doneToday() && !S.free) heroText = 'Глава на сегодня пройдена ✅ Следующая откроется завтра. Приходите, чтобы не потерять серию 🔥';
-    else heroText = 'Сегодня: <b>' + esc(L[ni].title) + '</b> — около 5 минут.';
+    else if (todayCount() > 0) heroText = `Сегодня пройдено глав: <b>${todayCount()}</b> 🔥 Следующая — <b>${esc(L[ni].title)}</b>, за неё бонус <b>+${bonusFor(todayCount())} ⭐</b>. Чем больше глав за день, тем больше бонус!`;
+    else heroText = 'Сегодня: <b>' + esc(L[ni].title) + '</b> — около 5 минут. Каждая следующая глава за день даёт бонус ⭐';
 
     $app.innerHTML = `
       <section class="hero">
@@ -107,7 +109,7 @@
           const icon = S.done[l.id] ? '⭐' : (st === 'locked' ? '🔒' : l.emoji);
           const lvl = l.level === 'adv' ? 'adv' : 'basic';
           const head = (i === 0 || (L[i - 1].level === 'adv' ? 'adv' : 'basic') !== lvl)
-            ? `<div class="module ${lvl}">${lvl === 'adv' ? '🚀 Продвинутый уровень · нюансы и глубина' : '🌱 Основы'} <span>${L.filter(x => (x.level === 'adv' ? 'adv' : 'basic') === lvl).length} глав</span></div>` : '';
+            ? `<div class="module ${lvl}">${lvl === 'adv' ? '🚀 Продвинутый уровень · нюансы и глубина' : '🌱 Основы'} <span>${plural(L.filter(x => (x.level === 'adv' ? 'adv' : 'basic') === lvl).length)}</span></div>` : '';
           const shift = [0, 55, 0, -55][i % 4];
           return `${head}<div class="node ${i === ni ? 'cur' : ''}" style="transform:translateX(${shift}px)"><button class="bubble ${st} ${lvl}" data-i="${i}" aria-label="${esc(l.title)}">${icon}</button><small>${i + 1}. ${esc(l.title)}</small></div>`;
         }).join('')}
@@ -121,7 +123,6 @@
       <div class="tip">
         <h3>📱 Как приложение на телефоне</h3>
         <p style="margin:0">Откройте меню браузера и выберите «Добавить на главный экран» — появится значок, как у обычного приложения.</p>
-        <label class="toggle"><input type="checkbox" id="freeMode" ${S.free ? 'checked' : ''}> Не ждать завтра — открывать следующую главу сразу</label>
         <label class="toggle"><input type="checkbox" id="advFirst" ${S.advFirst ? 'checked' : ''}> Сначала продвинутые главы, основы — потом</label>
       </div>`;
     document.getElementById('advFirst').onchange = e => { S.advFirst = e.target.checked; save(); L = ordered(); home(); };
@@ -130,10 +131,8 @@
     $app.querySelectorAll('.bubble').forEach(b => b.onclick = () => {
       const i = +b.dataset.i;
       if (canOpen(i)) go(() => lesson(i));
-      else if (i === ni) alert('Сегодняшняя глава уже пройдена 💪 Новая откроется завтра.');
       else alert('Сначала пройдите предыдущие главы 🙂');
     });
-    document.getElementById('freeMode').onchange = e => { S.free = e.target.checked; save(); home(); };
     document.getElementById('remBtn').onclick = () => reminder(document.getElementById('remTime').value || '09:00');
   }
 
@@ -231,14 +230,18 @@
     step();
   }
   const pick = a => a[Math.floor(Math.random() * a.length)];
+  function plural(n) { const m10 = n % 10, m100 = n % 100; return n + ' ' + (m10 === 1 && m100 !== 11 ? 'глава' : (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? 'главы' : 'глав')); }
   const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
 
   function finish(i, perfect, total, mistakes) {
     const l = L[i];
     const first = !S.done[l.id];
-    const gained = first ? perfect * 10 + 20 : perfect * 2;
+    const prevToday = todayCount();
+    const bonus = first ? bonusFor(prevToday) : 0;
+    const gained = first ? perfect * 10 + 20 + bonus : perfect * 2;
     if (first) {
       const t = today();
+      S.today = { day: t, n: prevToday + 1 };
       if (S.lastDay !== t) {
         S.streak = (S.lastDay && dayDiff(S.lastDay, t) === 1) ? S.streak + 1 : 1;
         S.lastDay = t;
@@ -257,10 +260,15 @@
           <div class="card g"><div>Точность</div><div>${acc}%</div></div>
           <div class="card b"><div>Серия</div><div>${liveStreak()} 🔥</div></div>
         </div>
-        <p style="color:var(--muted)">${first ? (i + 1 < L.length ? 'Следующая глава откроется завтра 🌙' : 'Это была последняя глава. Вы молодец!') : 'Повторение — мать учения 😉'}</p>
+        ${bonus ? `<p style="font-weight:800;color:#a560e8">Комбо дня ×${prevToday + 1}! Бонус +${bonus} ⭐</p>` : ''}
+        <p style="color:var(--muted)">${nextIndex() === -1 ? 'Вы прошли весь курс! 🏆' : (first ? `Сегодня глав: ${todayCount()} 🔥 Ещё одна — и бонус +${bonusFor(todayCount())} ⭐` : 'Повторение — мать учения 😉')}</p>
       </div>
-      <div class="footer-cta"><div><button class="btn" id="back">Продолжить</button></div></div>`;
+      <div class="footer-cta"><div>
+        ${nextIndex() !== -1 ? `<button class="btn" id="nextCh" style="margin-bottom:10px">Ещё глава! +${bonusFor(todayCount())} ⭐ бонус 🚀</button>` : ''}
+        <button class="btn ghost" id="back">На главную</button></div></div>`;
     document.getElementById('back').onclick = () => go(home);
+    const nx = document.getElementById('nextCh');
+    if (nx) nx.onclick = () => go(() => lesson(nextIndex()));
     confetti(); buzz([40, 60, 40, 60, 120]);
   }
   function confetti() {
