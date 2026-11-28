@@ -119,10 +119,13 @@
         <div class="row"><label>Время: <input type="time" id="remTime" value="09:00"></label>
         <button class="btn blue small" id="remBtn">Добавить в календарь</button></div>
       </div>
-      <div class="tip">
-        <h3>📱 Как приложение на телефоне</h3>
-        <p style="margin:0">Откройте меню браузера и выберите «Добавить на главный экран» — появится значок, как у обычного приложения.</p>
+      <div class="tip" ${standalone ? 'hidden' : ''}>
+        <h3>📱 Значок на рабочем столе</h3>
+        ${installEvt ? `<button class="btn blue small" id="installBtn">Установить на телефон</button>`
+          : `<p style="margin:0">Chrome: меню <b>⋮</b> → <b>«Добавить на главный экран»</b> (или «Установить приложение»). iPhone, Safari: кнопка <b>«Поделиться»</b> → <b>«На экран Домой»</b>.</p>`}
       </div>`;
+    const ib = document.getElementById('installBtn');
+    if (ib) ib.onclick = async () => { installEvt.prompt(); await installEvt.userChoice; installEvt = null; home(); };
     const cur = $app.querySelector('.bubble.current');
     if (cur && ni > 2) cur.scrollIntoView({ block: 'center' });
     $app.querySelectorAll('.bubble').forEach(b => b.onclick = () => {
@@ -280,6 +283,14 @@
       setTimeout(() => s.remove(), 4500);
     }
   }
+
+  let installEvt = null;
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault(); installEvt = e;
+    if (document.querySelector('.hero')) home();
+  });
+  window.addEventListener('appinstalled', () => { installEvt = null; if (document.querySelector('.hero')) home(); });
 
   renderStats();
   home();
