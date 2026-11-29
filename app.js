@@ -44,10 +44,12 @@
   document.getElementById('homeBtn').onclick = () => go(home);
 
   // ---------- speech ----------
-  let speaking = false, ruVoice = null;
+  let speaking = false, ruVoice = null, enVoice = null, runId = 0;
   function pickVoice() {
     const vs = speechSynthesis.getVoices();
     ruVoice = vs.find(v => /ru/i.test(v.lang) && /google|milena|irina|svetlana|dariya/i.test(v.name)) || vs.find(v => /^ru/i.test(v.lang)) || null;
+    enVoice = vs.find(v => /^en[-_]US/i.test(v.lang) && /google|samantha|natural|aria|jenny|zira/i.test(v.name))
+      || vs.find(v => /^en[-_]US/i.test(v.lang)) || vs.find(v => /^en/i.test(v.lang)) || null;
   }
   if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
   function speakable(s) {
@@ -68,18 +70,31 @@
     if (speaking) { stopSpeech(); return; }
     speaking = true;
     document.getElementById('playBtn').textContent = '⏹ Стоп';
-    let i = 0;
+    const run = ++runId;
+    let i = 0, parts = [];
+    // Абзац делится на куски: русские читает русский голос, английские слова — английский.
+    // Если английского голоса нет, весь абзац читает русский голос, как раньше.
+    const say = () => {
+      if (!speaking || run !== runId) return;
+      if (!parts.length) { next(); return; }
+      const p = parts.shift();
+      const u = new SpeechSynthesisUtterance(p.text);
+      if (p.lang === 'en') { u.lang = enVoice.lang; u.voice = enVoice; }
+      else { u.lang = 'ru-RU'; if (ruVoice) u.voice = ruVoice; }
+      u.rate = S.speed;
+      u.onend = say; u.onerror = say;
+      speechSynthesis.speak(u);
+    };
     const next = () => {
+      if (run !== runId) return;
       document.querySelectorAll('.reading').forEach(e => e.classList.remove('reading'));
       if (!speaking || i >= nodes.length) { stopSpeech(); return; }
       const el = nodes[i++];
       el.classList.add('reading');
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      const u = new SpeechSynthesisUtterance(speakable(el.dataset.say || el.textContent));
-      u.lang = 'ru-RU'; if (ruVoice) u.voice = ruVoice;
-      u.rate = S.speed;
-      u.onend = next; u.onerror = next;
-      speechSynthesis.speak(u);
+      const text = speakable(el.dataset.say || el.textContent);
+      parts = enVoice && window.SPEECH ? window.SPEECH.segments(text) : [{ lang: 'ru', text }];
+      say();
     };
     speechSynthesis.cancel();
     next();
